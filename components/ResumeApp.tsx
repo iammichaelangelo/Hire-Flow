@@ -1,117 +1,206 @@
 "use client";
-import {FormEvent,useRef,useState} from "react";
+
+import {FormEvent, useRef, useState} from "react";
+import Link from "next/link";
 import {motion} from "framer-motion";
-import {ArrowRight,BrainCircuit,Check,FileText,ShieldCheck,Sparkles,UploadCloud,X} from "lucide-react";
+import {
+  ArrowRight,
+  BrainCircuit,
+  Check,
+  FileCheck2,
+  FileText,
+  LockKeyhole,
+  Paperclip,
+  ShieldCheck,
+  Sparkles,
+  UploadCloud,
+  X,
+} from "lucide-react";
 
-type Status="idle"|"sending"|"success"|"error";
+type Status = "idle" | "sending" | "success" | "error";
 
-export default function ResumeApp(){
- const inputRef=useRef<HTMLInputElement>(null);
- const [file,setFile]=useState<File|null>(null);
- const [status,setStatus]=useState<Status>("idle");
- const [message,setMessage]=useState("");
+export default function ResumeApp() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [status, setStatus] = useState<Status>("idle");
+  const [message, setMessage] = useState("");
 
-async function submit(event: FormEvent<HTMLFormElement>) {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-
-  if (!file) {
-    setStatus("error");
-    setMessage("Please attach your resume in PDF format.");
-    return;
+  function acceptFile(candidate?: File) {
+    if (!candidate) return;
+    if (candidate.type !== "application/pdf") {
+      setStatus("error");
+      setMessage("Only PDF files are accepted.");
+      return;
+    }
+    if (candidate.size > 5 * 1024 * 1024) {
+      setStatus("error");
+      setMessage("The PDF must be 5 MB or smaller.");
+      return;
+    }
+    setFile(candidate);
+    setStatus("idle");
+    setMessage("");
   }
 
-  setStatus("sending");
-  setMessage("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
 
-  const data = new FormData(form);
-  data.set("resume", file);
+    if (!file) {
+      setStatus("error");
+      setMessage("Please attach your resume in PDF format.");
+      return;
+    }
 
-  try {
-    const res = await fetch("/api/apply", {
-      method: "POST",
-      body: data,
-    });
+    setStatus("sending");
+    setMessage("");
+    const data = new FormData(form);
+    data.set("resume", file);
 
-    const responseText = await res.text();
-
-    let json: { error?: string; message?: string } = {};
-
-    if (responseText) {
     try {
-        json = JSON.parse(responseText);
-    } catch {
-        json = {};
-    }
-    }
+      const response = await fetch("/api/apply", {method: "POST", body: data});
+      const responseText = await response.text();
+      let result: {error?: string} = {};
+      if (responseText) {
+        try { result = JSON.parse(responseText) as {error?: string}; } catch { result = {}; }
+      }
+      if (!response.ok) throw new Error(result.error || "Submission failed.");
 
-    if (!res.ok) {
-      throw new Error(json.error || "Submission failed.");
+      form.reset();
+      setFile(null);
+      setStatus("success");
+      setMessage("Your application was submitted successfully.");
+    } catch (error) {
+      setStatus("error");
+      setMessage(error instanceof Error ? error.message : "Submission failed.");
     }
-
-    form.reset();
-    setFile(null);
-    setStatus("success");
-    setMessage("Your application was submitted successfully.");
-  } catch (err) {
-    setStatus("error");
-    setMessage(
-      err instanceof Error ? err.message : "Submission failed."
-    );
   }
-}
 
- return <main>
-  <header className="nav shell">
-   <a className="brand" href="#top"><span>HF</span><div><b>HireFlow AI</b><small>by Acuña Digital Solutions</small></div></a>
-   <nav><a href="#how">How it works</a><a href="#apply">Apply</a></nav>
-   <a className="dark-btn" href="#apply">Submit Resume <ArrowRight size={14}/></a>
-  </header>
+  return (
+    <main className="public-page">
+      <header className="public-nav">
+        <a className="public-brand" href="#top">
+          <span>HF</span>
+          <div><b>HireFlow AI</b><small>by Acuña Digital Solutions</small></div>
+        </a>
+        <nav aria-label="Public navigation">
+          <a href="#how">How it works</a>
+          <a href="#apply">Apply</a>
+        </nav>
+        <Link className="admin-link" href="/login"><LockKeyhole size={14}/> Admin sign in</Link>
+      </header>
 
-  <section id="top" className="hero shell">
-   <motion.div className="hero-copy" initial={{opacity:0,y:35}} animate={{opacity:1,y:0}} transition={{duration:.8}}>
-    <p className="eyebrow"><Sparkles size={15}/> Intelligent recruitment workflow</p>
-    <h1>Turn every resume into a <em>clear hiring decision.</em></h1>
-    <p className="lead">Upload a PDF resume and let our AI-powered workflow organize candidate information, identify relevant skills, and support faster screening.</p>
-    <div className="hero-actions"><a className="blue-btn" href="#apply">Upload Resume <UploadCloud size={17}/></a><a className="text-link" href="#how">See how it works <ArrowRight size={15}/></a></div>
-    <div className="trust"><span><Check/>PDF validation</span><span><Check/>Secure submission</span><span><Check/>AI-assisted review</span></div>
-   </motion.div>
-   <motion.div className="screening-card" initial={{opacity:0,rotate:4,x:30}} animate={{opacity:1,rotate:-2,x:0}} transition={{duration:.9,delay:.15}}>
-    <div className="card-top"><div className="candidate-icon"><FileText/></div><div><small>Candidate analysis</small><strong>Resume screening</strong></div><span className="live-dot">AI</span></div>
-    <div className="score"><div><small>Match score</small><b>88<span>/100</span></b></div><div className="ring">88%</div></div>
-    <div className="mini-row"><span>Core skills</span><b>Next.js · TypeScript · APIs</b></div>
-    <div className="mini-row"><span>Recommendation</span><b className="recommended">Recommended for interview</b></div>
-    <div className="scan-line"/>
-   </motion.div>
-   <div className="giant-word">HIRE SMARTER</div>
-  </section>
+      <section id="top" className="paper-hero">
+        <motion.div className="paper-hero-copy" initial={{opacity: 0, y: 24}} animate={{opacity: 1, y: 0}} transition={{duration: .65}}>
+          <p className="paper-hand"><Sparkles size={15}/> A simpler way to apply</p>
+          <h1>Your resume,<br/><em>placed on the right desk.</em></h1>
+          <p className="paper-lead">Submit one PDF resume. HireFlow organizes your application and helps the recruitment team review your experience, skills, and role fit.</p>
+          <div className="paper-actions">
+            <a className="ink-button" href="#apply">Attach resume <Paperclip size={16}/></a>
+            <a className="underlined-link" href="#how">See the process <ArrowRight size={15}/></a>
+          </div>
+          <div className="paper-trust">
+            <span><Check size={14}/> PDF only</span>
+            <span><Check size={14}/> Private submission</span>
+            <span><Check size={14}/> Human-reviewed</span>
+          </div>
+        </motion.div>
 
-  <section id="how" className="process shell">
-   <div className="section-title"><p className="eyebrow">Simple by design</p><h2>From application to insight<br/>in one connected flow.</h2></div>
-   <div className="steps">
-    {[ [UploadCloud,"01","Upload","Submit applicant details and a PDF resume."], [BrainCircuit,"02","Analyze","AI extracts key experience, skills, and fit."], [ShieldCheck,"03","Organize","Results are logged and sent to the recruitment team."] ].map(([Icon,num,title,text])=>{const I=Icon as typeof UploadCloud;return <article key={String(num)}><span>{String(num)}</span><I/><h3>{String(title)}</h3><p>{String(text)}</p></article>})}
-   </div>
-  </section>
+        <motion.div className="hero-paper-stack" initial={{opacity: 0, x: 28, rotate: 2}} animate={{opacity: 1, x: 0, rotate: 0}} transition={{duration: .75, delay: .1}}>
+          <div className="resume-sheet">
+            <span className="sheet-clip"/>
+            <div className="resume-sheet-head">
+              <span className="sheet-avatar">MA</span>
+              <div><b>Sample candidate</b><small>Automation Assistant</small></div>
+              <FileText size={21}/>
+            </div>
+            <div className="resume-rule long"/><div className="resume-rule medium"/><div className="resume-rule short"/>
+            <p className="sheet-label">Relevant skills</p>
+            <div className="sheet-tags"><span>n8n</span><span>Google Sheets</span><span>Webhooks</span></div>
+            <div className="resume-rule long"/><div className="resume-rule medium"/>
+          </div>
+          <div className="score-note">
+            <span className="paper-tape"/>
+            <small>Screening note</small>
+            <strong>88<span>/100</span></strong>
+            <b>Recommended<br/>for review</b>
+          </div>
+          <div className="privacy-note"><ShieldCheck size={18}/><span>Applicant data stays private</span></div>
+        </motion.div>
+      </section>
 
-  <section id="apply" className="application-wrap">
-   <div className="application shell">
-    <div className="application-copy"><p className="eyebrow">Start your application</p><h2>Your next opportunity could begin here.</h2><p>Complete the form and upload your most recent resume. Only PDF files up to 5 MB are accepted.</p><div className="privacy"><ShieldCheck/><div><b>Your information stays private</b><span>Data is used only for this demonstration recruitment workflow.</span></div></div></div>
-    <form onSubmit={submit} className="form-card">
-     <label>Full name<input name="name" placeholder="e.g. Juan Dela Cruz" required/></label>
-     <div className="two-fields"><label>Email address<input name="email" type="email" placeholder="you@email.com" required/></label><label>Position applying for<input name="position" placeholder="e.g. Virtual Assistant" required/></label></div>
-     <label>Resume (PDF)</label>
-     <div className={`drop-zone ${file?"has-file":""}`} onClick={()=>inputRef.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f?.type==="application/pdf")setFile(f);else{setStatus("error");setMessage("Only PDF files are accepted.")}}}>
-      <input ref={inputRef} name="resume" type="file" accept="application/pdf" hidden onChange={e=>setFile(e.target.files?.[0]||null)}/>
-      {file?<><FileText/><div><b>{file.name}</b><span>{(file.size/1024/1024).toFixed(2)} MB</span></div><button type="button" aria-label="Remove file" onClick={e=>{e.stopPropagation();setFile(null)}}><X/></button></>:<><UploadCloud/><div><b>Drag and drop your resume here</b><span>or click to browse your files</span></div></>}
-     </div>
-     {message&&<p className={`form-message ${status}`}>{message}</p>}
-     <button className="submit-btn" disabled={status==="sending"}>{status==="sending"?<><span className="spinner"/>Analyzing application...</>:<>Submit Application <ArrowRight/></>}</button>
-     <small className="consent">By submitting, you confirm that the information provided is accurate.</small>
-    </form>
-   </div>
-  </section>
+      <section id="how" className="process-board">
+        <div className="process-heading">
+          <p className="paper-hand">Three notes. One clear process.</p>
+          <h2>From PDF to a<br/><em>organized candidate file.</em></h2>
+        </div>
+        <div className="process-notes">
+          <article className="process-note process-yellow tilt-one">
+            <span className="paper-tape"/><b>01</b><UploadCloud/>
+            <h3>Attach</h3><p>Add your basic details and most recent PDF resume.</p>
+          </article>
+          <article className="process-note process-blue tilt-two">
+            <span className="paper-tape"/><b>02</b><BrainCircuit/>
+            <h3>Organize</h3><p>The workflow extracts skills, experience, and application details.</p>
+          </article>
+          <article className="process-note process-green tilt-three">
+            <span className="paper-tape"/><b>03</b><FileCheck2/>
+            <h3>Review</h3><p>The recruitment team receives a structured candidate file for review.</p>
+          </article>
+        </div>
+      </section>
 
-  <footer className="shell"><div><b>HireFlow AI</b><span>Smart solutions. Real results.</span></div><p>Designed and automated by Acuña Digital Solutions.</p></footer>
- </main>
+      <section id="apply" className="application-desk">
+        <div className="application-layout">
+          <aside className="application-note">
+            <span className="paper-tape"/>
+            <p className="paper-hand">Application reminder</p>
+            <h2>Keep it simple.</h2>
+            <p>Use your latest resume and double-check your contact details before submitting.</p>
+            <div><ShieldCheck size={20}/><span><b>Private by design</b><small>Your information is used only for this recruitment workflow.</small></span></div>
+            <ul><li>PDF format</li><li>Maximum 5 MB</li><li>One current resume</li></ul>
+          </aside>
+
+          <form onSubmit={submit} className="application-paper">
+            <span className="application-clip"/>
+            <p className="paper-hand">Candidate application</p>
+            <h2>Tell us where to file your resume.</h2>
+            <label>Full name<input name="name" placeholder="e.g. Juan Dela Cruz" required/></label>
+            <div className="paper-fields">
+              <label>Email address<input name="email" type="email" placeholder="you@email.com" required/></label>
+              <label>Position applying for<input name="position" placeholder="e.g. Virtual Assistant" required/></label>
+            </div>
+            <label>Resume (PDF)</label>
+            <div
+              className={`paper-drop-zone ${file ? "has-file" : ""}`}
+              onClick={() => inputRef.current?.click()}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {event.preventDefault(); acceptFile(event.dataTransfer.files[0]);}}
+            >
+              <input ref={inputRef} name="resume" type="file" accept="application/pdf" hidden onChange={(event) => acceptFile(event.target.files?.[0])}/>
+              {file ? (
+                <>
+                  <FileText/>
+                  <div><b>{file.name}</b><span>{(file.size / 1024 / 1024).toFixed(2)} MB · ready to submit</span></div>
+                  <button type="button" aria-label="Remove file" onClick={(event) => {event.stopPropagation(); setFile(null);}}><X/></button>
+                </>
+              ) : (
+                <><Paperclip/><div><b>Drop your resume on this paper</b><span>or click to choose a PDF from your computer</span></div></>
+              )}
+            </div>
+            {message && <p className={`paper-message ${status}`}>{message}</p>}
+            <button className="paper-submit" disabled={status === "sending"}>
+              {status === "sending" ? <><span className="dark-spinner"/> Filing application...</> : <>Submit application <ArrowRight size={16}/></>}
+            </button>
+            <small className="paper-consent">By submitting, you confirm that the information provided is accurate.</small>
+          </form>
+        </div>
+      </section>
+
+      <footer className="public-footer">
+        <div><b>HireFlow AI</b><span>Smart solutions. Real results.</span></div>
+        <p>Designed and automated by Acuña Digital Solutions.</p>
+      </footer>
+    </main>
+  );
 }
